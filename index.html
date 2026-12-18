@@ -174,6 +174,7 @@
     html[data-theme="apex"] .qr-card,
     html[data-theme="apex"] .schematic-box,
     html[data-theme="apex"] .osc-wrap,
+    html[data-theme="apex"] .ym-player-wrap,
     html[data-theme="apex"] .special-pool-bar,
     html[data-theme="apex"] .fmt-toolbar {
       background: var(--apex-plate);
@@ -325,6 +326,12 @@
 
     html[data-theme="apex"] .hud-hints {
       color: #9aa2b0;
+    }
+
+    html[data-theme="apex"] .ym-player-head {
+      background: rgba(255, 255, 255, 0.05);
+      border-bottom-color: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
     }
 
     html[data-theme="apex"] .gallery-thumb-btn {
@@ -2233,8 +2240,47 @@
     #radio-osc {
       width: 100%;
       max-width: 100%;
-      height: 180px;
+      height: 130px;
       display: block;
+    }
+
+    /* Embedded Yandex Music Player */
+    .ym-player-wrap {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--phosphor-line);
+      background: rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ym-player-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--phosphor-line);
+      background: var(--phosphor-wash);
+      font-size: 11.5px;
+      color: var(--phosphor-bright);
+    }
+
+    .ym-iframe {
+      display: block;
+      width: 100%;
+      border: none;
+      background: #141414;
+    }
+
+    .ym-iframe.is-track {
+      height: 210px;
+    }
+
+    .ym-iframe.is-playlist {
+      height: 380px;
     }
 
     /* ================= CRT BOTTOM HUD FOOTER ================= */
@@ -2923,19 +2969,25 @@
         }
       ],
 
+      radioPlaylist: {
+        title: 'Топчик',
+        url: 'https://music.yandex.ru/playlists/aa4c936b-eca0-fd5c-9401-ca627b4cf8c9',
+        embedUrl: 'https://music.yandex.ru/iframe/playlists/aa4c936b-eca0-fd5c-9401-ca627b4cf8c9'
+      },
+
       radio: [
-        { title: 'Прости я не знаю', artist: 'Серега пират', freq: '98.1 FM', waveAmp: 0.72, waveSpeed: 0.055 },
-        { title: 'Stay', artist: 'Harryan Yoonsoan', freq: '99.4 FM', waveAmp: 0.62, waveSpeed: 0.045 },
-        { title: 'Doubt', artist: 'twenty one pilots', freq: '100.2 FM', waveAmp: 0.80, waveSpeed: 0.068 },
-        { title: 'В аквапарке', artist: 'Серега пират', freq: '101.5 FM', waveAmp: 0.76, waveSpeed: 0.062 },
+        { title: 'Прости я не знаю', artist: 'Серега пират', freq: '98.1 FM', waveAmp: 0.72, waveSpeed: 0.055, albumId: '42671838', trackId: '152738793' },
+        { title: 'Stay', artist: 'Harryan Yoonsoan', freq: '99.4 FM', waveAmp: 0.62, waveSpeed: 0.045, albumId: '32608020', trackId: '129451909' },
+        { title: 'Doubt', artist: 'twenty one pilots', freq: '100.2 FM', waveAmp: 0.80, waveSpeed: 0.068, albumId: '2747498', trackId: '23753586' },
+        { title: 'В аквапарке', artist: 'Серега пират', freq: '101.5 FM', waveAmp: 0.76, waveSpeed: 0.062, albumId: '42671838', trackId: '152738789' },
         { title: 'Северное Сияние', artist: 'Иван Дорн', freq: '102.3 FM', waveAmp: 0.68, waveSpeed: 0.052 },
-        { title: 'Peaches', artist: 'Dame Dame, JR', freq: '103.0 FM', waveAmp: 0.74, waveSpeed: 0.058 },
-        { title: 'West Coast', artist: 'Alt Bloom', freq: '103.8 FM', waveAmp: 0.64, waveSpeed: 0.048 },
-        { title: 'Родной город', artist: 'Нервы', freq: '104.6 FM', waveAmp: 0.82, waveSpeed: 0.065 },
-        { title: 'I Really Want to Stay at Your House', artist: 'Rosa Walton, Hallie Coggins', freq: '105.5 FM', waveAmp: 0.86, waveSpeed: 0.072 },
-        { title: 'Tongue Tied', artist: 'Marshmello', freq: '106.1 FM', waveAmp: 0.78, waveSpeed: 0.066 },
-        { title: 'Wish', artist: 'Diplo, Trippie Redd', freq: '106.9 FM', waveAmp: 0.84, waveSpeed: 0.070 },
-        { title: 'Blinding Lights', artist: 'The Weeknd', freq: '107.7 FM', waveAmp: 0.90, waveSpeed: 0.080 }
+        { title: 'Peaches', artist: 'Dame Dame, JR', freq: '103.0 FM', waveAmp: 0.74, waveSpeed: 0.058, albumId: '15792052', trackId: '83741367' },
+        { title: 'West Coast', artist: 'Alt Bloom', freq: '103.8 FM', waveAmp: 0.64, waveSpeed: 0.048, albumId: '10922841', trackId: '61619606' },
+        { title: 'Родной город', artist: 'Нервы', freq: '104.6 FM', waveAmp: 0.82, waveSpeed: 0.065, albumId: '3760753', trackId: '31052369' },
+        { title: 'I Really Want to Stay at Your House', artist: 'Rosa Walton, Hallie Coggins', freq: '105.5 FM', waveAmp: 0.86, waveSpeed: 0.072, albumId: '39716308', trackId: '73700046' },
+        { title: 'Tongue Tied', artist: 'Marshmello', freq: '106.1 FM', waveAmp: 0.78, waveSpeed: 0.066, albumId: '9170060', trackId: '59717620' },
+        { title: 'Wish', artist: 'Diplo, Trippie Redd', freq: '106.9 FM', waveAmp: 0.84, waveSpeed: 0.070, albumId: '6054684', trackId: '45129749' },
+        { title: 'Blinding Lights', artist: 'The Weeknd', freq: '107.7 FM', waveAmp: 0.90, waveSpeed: 0.080, albumId: '29644890', trackId: '60292250' }
       ],
 
       links: [
@@ -3036,6 +3088,7 @@
       soundOn: false,
       radioPlaying: true,
       radioVizMode: 'osc',
+      radioEmbedMode: 'track',
       photoBackdrop: 'blur',
       mapZoom: 'world',
       localAudioName: '',
@@ -3062,6 +3115,7 @@
     const SPECIAL_STORAGE_KEY = 'pipboy_special_v1';
     const SOUND_STORAGE_KEY = 'pipboy_sound';
     const PHOTO_BACKDROP_STORAGE_KEY = 'pipboy_photo_backdrop';
+    const RADIO_EMBED_STORAGE_KEY = 'pipboy_radio_embed';
     const SPECIAL_POOL_CAP = 60;
 
     // Verified ISO/IEC 18004 QR Version 2-M (25x25) for https://t.me/DecaFeeRU
@@ -4060,7 +4114,7 @@
         }
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const cssW = Math.max(280, Math.round(currentCanvas.clientWidth || 640));
-        const cssH = 180;
+        const cssH = 130;
         const targetW = Math.round(cssW * dpr);
         const targetH = Math.round(cssH * dpr);
         if (currentCanvas.width !== targetW || currentCanvas.height !== targetH) {
@@ -5034,7 +5088,15 @@
 
         const query = encodeURIComponent(`${cur.artist} ${cur.title}`);
         const ytUrl = `https://www.youtube.com/results?search_query=${query}`;
-        const ymUrl = `https://music.yandex.ru/search?text=${query}`;
+        const hasTrackEmbed = Boolean(cur.albumId && cur.trackId);
+        const ymUrl = hasTrackEmbed
+          ? `https://music.yandex.ru/album/${cur.albumId}/track/${cur.trackId}`
+          : `https://music.yandex.ru/search?text=${query}`;
+        const isPlaylistEmbed = state.radioEmbedMode === 'playlist' || !hasTrackEmbed;
+        const embedSrc = isPlaylistEmbed
+          ? PROFILE.radioPlaylist.embedUrl
+          : `https://music.yandex.ru/iframe/album/${cur.albumId}/track/${cur.trackId}`;
+        const embedModeLabel = state.radioEmbedMode === 'playlist' ? 'ПЛЕЙЛИСТ → ТРЕК' : 'ТРЕК → ПЛЕЙЛИСТ';
         const trackNum = String(idx + 1).padStart(2, '0');
         const totalTracks = String(list.length).padStart(2, '0');
         const vizLabel = state.radioVizMode === 'eq' ? 'ЭКВАЛАЙЗЕР' : 'ОСЦИЛЛОГРАФ';
@@ -5045,7 +5107,7 @@
             <div class="term-list" role="listbox" aria-label="Плейлист радио">${rowsHtml}</div>
             <div class="detail-panel">
               <div class="osc-wrap">
-                <canvas id="radio-osc" width="640" height="180"></canvas>
+                <canvas id="radio-osc" width="640" height="130"></canvas>
                 <div class="radio-meta-bar">
                   <span>ВИЗУАЛ: ${vizLabel}</span>
                   <span id="radio-time-label">00:00 / 03:30</span>
@@ -5059,9 +5121,27 @@
                 <h2 class="detail-heading">${escapeHtml(cur.title)}</h2>
                 <p class="detail-subtitle">${escapeHtml(cur.artist)} · ТРЕК ${trackNum} / ${totalTracks} · ${escapeHtml(cur.freq)}</p>
               </div>
+              <div class="ym-player-wrap">
+                <div class="ym-player-head">
+                  <span>ЯНДЕКС МУЗЫКА // ${
+                    isPlaylistEmbed
+                      ? `ПЛЕЙЛИСТ «${escapeHtml(PROFILE.radioPlaylist.title.toUpperCase())}»`
+                      : `ТРЕК: ${escapeHtml(cur.title.toUpperCase())}`
+                  }${!hasTrackEmbed && state.radioEmbedMode === 'track' ? ' (НЕТ В ПЛЕЙЛИСТЕ — ПОКАЗАН ПЛЕЙЛИСТ)' : ''}</span>
+                  <button class="crt-btn crt-btn--sm" type="button" data-radio-action="embed-mode">[РЕЖИМ: ${embedModeLabel}]</button>
+                </div>
+                <iframe
+                  class="ym-iframe ${isPlaylistEmbed ? 'is-playlist' : 'is-track'}"
+                  id="ym-player-iframe"
+                  src="${embedSrc}"
+                  allow="clipboard-write; encrypted-media; autoplay"
+                  loading="lazy"
+                  title="Яндекс Музыка — ${escapeHtml(cur.title)}"
+                ></iframe>
+              </div>
               <p class="detail-text">${
                 state.radioPlaying
-                  ? 'Статус сигнала: В ЭФИРЕ // Визуализатор активен (Пробел — пауза).'
+                  ? 'Статус сигнала: В ЭФИРЕ // Нажми Play в виджете Яндекс Музыки или загрузи свой MP3.'
                   : 'Статус сигнала: ПАУЗА // Визуализатор в режиме ожидания.'
               }</p>
               <div class="crt-actions">
@@ -6074,6 +6154,12 @@
             localStorage.setItem('pipboy_radio_viz', state.radioVizMode);
           } catch (_) {}
           playSfx('sub');
+        } else if (action === 'embed-mode') {
+          state.radioEmbedMode = state.radioEmbedMode === 'playlist' ? 'track' : 'playlist';
+          try {
+            localStorage.setItem(RADIO_EMBED_STORAGE_KEY, state.radioEmbedMode);
+          } catch (_) {}
+          playSfx('sub');
         } else if (action === 'upload') {
           document.getElementById('local-audio-input').click();
           return;
@@ -6358,6 +6444,7 @@
         scanlines: state.scanlines,
         soundOn: state.soundOn,
         radioVizMode: state.radioVizMode,
+        radioEmbedMode: state.radioEmbedMode,
         photoBackdrop: state.photoBackdrop,
         specialScores: state.specialScores,
         notes: state.notes,
@@ -6470,6 +6557,12 @@
             state.radioVizMode = data.radioVizMode;
             try {
               localStorage.setItem('pipboy_radio_viz', state.radioVizMode);
+            } catch (_) {}
+          }
+          if (data.radioEmbedMode === 'track' || data.radioEmbedMode === 'playlist') {
+            state.radioEmbedMode = data.radioEmbedMode;
+            try {
+              localStorage.setItem(RADIO_EMBED_STORAGE_KEY, state.radioEmbedMode);
             } catch (_) {}
           }
           if (data.photoBackdrop === 'blur' || data.photoBackdrop === 'fit') {
@@ -6770,6 +6863,11 @@
         const savedViz = localStorage.getItem('pipboy_radio_viz');
         if (savedViz === 'eq' || savedViz === 'osc') {
           state.radioVizMode = savedViz;
+        }
+
+        const savedEmbed = localStorage.getItem(RADIO_EMBED_STORAGE_KEY);
+        if (savedEmbed === 'track' || savedEmbed === 'playlist') {
+          state.radioEmbedMode = savedEmbed;
         }
 
         const savedBackdrop = localStorage.getItem(PHOTO_BACKDROP_STORAGE_KEY);
