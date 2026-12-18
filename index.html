@@ -3086,9 +3086,9 @@
       secretTheme: null,
       scanlines: true,
       soundOn: false,
+      radioPlaying: true,
       radioVizMode: 'osc',
       radioEmbedMode: 'track',
-      audioInputMode: 'none',
       photoBackdrop: 'blur',
       mapZoom: 'world',
       localAudioName: '',
@@ -4055,22 +4055,17 @@
     }
 
     /* ============================================================================
-     * РЕНДЕР ОСЦИЛЛОГРАФА И ЭКВАЛАЙЗЕРА РАДИО (РЕАЛЬНЫЙ ЗАХВАТ ЗВУКА / MP3)
+     * РЕНДЕР ОСЦИЛЛОГРАФА И ЭКВАЛАЙЗЕРА РАДИО + ЛОКАЛЬНЫЙ MP3
      * ============================================================================ */
     let oscFrameId = null;
-    let mp3Analyser = null;
+    let oscPhase = 0;
+    let simProgress = 0;
+    let analyserNode = null;
     let audioSourceNode = null;
-    let mp3FreqData = null;
-    let mp3TimeData = null;
-    let streamAnalyser = null;
-    let liveAudioStream = null;
-    let liveStreamSource = null;
-    let streamFreqData = null;
-    let streamTimeData = null;
-    const eqPeaks = new Float32Array(24);
+    let freqDataArray = null;
 
     function ensureAudioAnalyser() {
-      if (mp3Analyser) return mp3Analyser;
+      if (analyserNode) return analyserNode;
       try {
         const audioEl = document.getElementById('local-audio');
         const ctx = getAudioCtx();
@@ -4078,136 +4073,14 @@
         if (!audioSourceNode) {
           audioSourceNode = ctx.createMediaElementSource(audioEl);
         }
-        mp3Analyser = ctx.createAnalyser();
-        mp3Analyser.fftSize = 256;
-        mp3Analyser.smoothingTimeConstant = 0.78;
-        audioSourceNode.connect(mp3Analyser);
-        mp3Analyser.connect(ctx.destination);
-        mp3FreqData = new Uint8Array(mp3Analyser.frequencyBinCount);
-        mp3TimeData = new Uint8Array(mp3Analyser.fftSize);
-        return mp3Analyser;
+        analyserNode = ctx.createAnalyser();
+        analyserNode.fftSize = 64;
+        audioSourceNode.connect(analyserNode);
+        analyserNode.connect(ctx.destination);
+        freqDataArray = new Uint8Array(analyserNode.frequencyBinCount);
+        return analyserNode;
       } catch (_) {
         return null;
-      }
-    }
-
-    function stopLiveAudioCapture(silent = false) {
-      if (liveStreamSource) {
-        try {
-          liveStreamSource.disconnect();
-        } catch (_) {}
-        liveStreamSource = null;
-      }
-      if (liveAudioStream) {
-        try {
-          liveAudioStream.getTracks().forEach((t) => t.stop());
-        } catch (_) {}
-        liveAudioStream = null;
-      }
-      state.audioInputMode = 'none';
-      eqPeaks.fill(0);
-      if (!silent) {
-        playSfx('select');
-        showToast('ЗАХВАТ ЗВУКА ОСТАНОВЛЕН');
-        if (state.tab === 'radio' && state.sub === 'air') {
-          renderScreen();
-        }
-      }
-    }
-
-    function connectLiveAudioStream(stream, mode) {
-      const ctx = getAudioCtx();
-      if (!ctx) throw new Error('no_audio_ctx');
-      if (!streamAnalyser) {
-        streamAnalyser = ctx.createAnalyser();
-        streamAnalyser.fftSize = 256;
-        streamAnalyser.smoothingTimeConstant = 0.78;
-        streamFreqData = new Uint8Array(streamAnalyser.frequencyBinCount);
-        streamTimeData = new Uint8Array(streamAnalyser.fftSize);
-      }
-      liveAudioStream = stream;
-      liveStreamSource = ctx.createMediaStreamSource(stream);
-      // Connect ONLY to analyser (never to ctx.destination to avoid echo/feedback).
-      liveStreamSource.connect(streamAnalyser);
-      state.audioInputMode = mode;
-      eqPeaks.fill(0);
-
-      const audioTracks = stream.getAudioTracks();
-      if (audioTracks[0]) {
-        audioTracks[0].addEventListener('ended', () => {
-          if (liveAudioStream === stream) {
-            stopLiveAudioCapture(false);
-          }
-        });
-      }
-    }
-
-    async function startTabAudioCapture() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        showToast('ЗАХВАТ ВКЛАДКИ НЕ ПОДДЕРЖИВАЕТСЯ — ИСПОЛЬЗУЙ [МИКРОФОН]');
-        playSfx('error');
-        return;
-      }
-      stopLiveAudioCapture(true);
-      try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false
-          },
-          preferCurrentTab: true
-        });
-        if (!stream.getAudioTracks().length) {
-          stream.getTracks().forEach((t) => t.stop());
-          playSfx('error');
-          showToast('НЕ ВЫБРАН ЗВУК — ПОСТАВЬ ГАЛОЧКУ «ЗВУК ВКЛАДКИ»');
-          if (state.tab === 'radio' && state.sub === 'air') renderScreen();
-          return;
-        }
-        // Keep video tracks alive (disabled) so Chromium retains tab audio capture.
-        stream.getVideoTracks().forEach((t) => {
-          t.enabled = false;
-        });
-        connectLiveAudioStream(stream, 'tab');
-        playSfx('confirm');
-        showToast('АНАЛИЗАТОР ПОДКЛЮЧЁН К ЗВУКУ ВКЛАДКИ');
-        if (state.tab === 'radio' && state.sub === 'air') {
-          renderScreen();
-        }
-      } catch (_) {
-        playSfx('select');
-        showToast('ЗАХВАТ ЗВУКА ОТМЕНЁН');
-        if (state.tab === 'radio' && state.sub === 'air') renderScreen();
-      }
-    }
-
-    async function startMicAudioCapture() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('МИКРОФОН НЕДОСТУПЕН В ЭТОМ БРАУЗЕРЕ');
-        playSfx('error');
-        return;
-      }
-      stopLiveAudioCapture(true);
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false
-          }
-        });
-        connectLiveAudioStream(stream, 'mic');
-        playSfx('confirm');
-        showToast('АНАЛИЗАТОР ПОДКЛЮЧЁН К МИКРОФОНУ');
-        if (state.tab === 'radio' && state.sub === 'air') {
-          renderScreen();
-        }
-      } catch (_) {
-        playSfx('error');
-        showToast('ДОСТУП К МИКРОФОНУ ОТКЛОНЁН');
-        if (state.tab === 'radio' && state.sub === 'air') renderScreen();
       }
     }
 
@@ -4254,8 +4127,8 @@
         const h = cssH;
         const styles = getComputedStyle(document.documentElement);
         const color = styles.getPropertyValue('--phosphor').trim() || '#20ff66';
-        const brightColor = styles.getPropertyValue('--phosphor-bright').trim() || color;
         const lineDim = styles.getPropertyValue('--phosphor-dim').trim() || '#147a35';
+        const station = PROFILE.radio[state.selected.air] || PROFILE.radio[0];
 
         ctx.clearRect(0, 0, w, h);
 
@@ -4276,108 +4149,46 @@
           ctx.stroke();
         }
 
-        const hasLiveStream = Boolean(state.audioInputMode !== 'none' && liveAudioStream && streamAnalyser);
-        const hasPlayingMp3 = Boolean(state.localAudioUrl && audioEl && !audioEl.paused && mp3Analyser);
-        const activeMode = hasLiveStream ? 'live' : hasPlayingMp3 ? 'mp3' : 'idle';
-
-        let freqBins = null;
-        let timeBins = null;
-        if (activeMode === 'live') {
-          try {
-            streamAnalyser.getByteFrequencyData(streamFreqData);
-            streamAnalyser.getByteTimeDomainData(streamTimeData);
-            freqBins = streamFreqData;
-            timeBins = streamTimeData;
-          } catch (_) {}
-        } else if (activeMode === 'mp3') {
-          try {
-            mp3Analyser.getByteFrequencyData(mp3FreqData);
-            mp3Analyser.getByteTimeDomainData(mp3TimeData);
-            freqBins = mp3FreqData;
-            timeBins = mp3TimeData;
-          } catch (_) {}
-        }
-
-        const progFill = document.getElementById('radio-progress-fill');
-        const timeLabel = document.getElementById('radio-time-label');
-        const hasMp3Duration = Boolean(state.localAudioUrl && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0);
-
-        if (activeMode === 'idle' || !freqBins || !timeBins) {
-          eqPeaks.fill(0);
-          if (state.radioVizMode === 'eq') {
-            const bars = 24;
-            const gapX = 5;
-            const barW = (w - gapX * (bars + 1)) / bars;
-            ctx.fillStyle = lineDim;
-            ctx.globalAlpha = 0.5;
-            for (let b = 0; b < bars; b++) {
-              const x = gapX + b * (barW + gapX);
-              ctx.fillRect(x, h - 10, barW, 2);
-            }
-          } else {
-            ctx.strokeStyle = color;
-            ctx.globalAlpha = 0.55;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(0, h / 2);
-            ctx.lineTo(w, h / 2);
-            ctx.stroke();
-          }
-
-          ctx.globalAlpha = 0.85;
-          ctx.fillStyle = lineDim;
-          ctx.font = '11px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('НЕТ СИГНАЛА // НАЖМИ [ЗАХВАТ ЗВУКА] ИЛИ [МИКРОФОН]', w / 2, state.radioVizMode === 'eq' ? h / 2 : h / 2 - 12);
-          ctx.textAlign = 'start';
-          ctx.globalAlpha = 1;
-
-          if (hasMp3Duration) {
-            const pct = Math.min(100, (audioEl.currentTime / audioEl.duration) * 100);
-            if (progFill) progFill.style.width = `${pct}%`;
-            if (timeLabel) timeLabel.textContent = `${formatDuration(audioEl.currentTime)} / ${formatDuration(audioEl.duration)}`;
-          } else {
-            if (progFill) progFill.style.width = '0%';
-            if (timeLabel) timeLabel.textContent = 'ТИШИНА';
-          }
-          return;
-        }
-
         ctx.globalAlpha = 1;
         ctx.shadowColor = color;
         ctx.shadowBlur = 6;
 
+        const hasLocalAudio = Boolean(state.localAudioUrl && audioEl && !audioEl.paused);
+        let liveBins = null;
+        if (hasLocalAudio && analyserNode && freqDataArray) {
+          try {
+            analyserNode.getByteFrequencyData(freqDataArray);
+            liveBins = freqDataArray;
+          } catch (_) {}
+        }
+
         if (state.radioVizMode === 'eq') {
           const bars = 24;
           const segsMax = 12;
-          const gapX = 5;
+          const gapX = 6;
           const barW = (w - gapX * (bars + 1)) / bars;
-          const segH = (h - 22) / segsMax;
-          const usableBins = Math.min(freqBins.length, 96);
+          const segH = (h - 24) / segsMax;
+          ctx.fillStyle = color;
 
           for (let b = 0; b < bars; b++) {
-            const startBin = Math.floor((b / bars) ** 1.35 * usableBins);
-            const endBin = Math.max(startBin + 1, Math.floor(((b + 1) / bars) ** 1.35 * usableBins));
-            let sum = 0;
-            for (let k = startBin; k < endBin && k < freqBins.length; k++) {
-              sum += freqBins[k];
+            let level = 0.08;
+            if (state.radioPlaying) {
+              if (liveBins) {
+                const binVal = liveBins[b % liveBins.length] / 255;
+                level = Math.max(0.12, binVal);
+              } else {
+                const wave =
+                  0.5 +
+                  0.32 * Math.sin(oscPhase * 1.4 + b * 0.55) +
+                  0.18 * Math.cos(oscPhase * 2.3 - b * 0.9);
+                level = Math.max(0.14, Math.min(1, wave * station.waveAmp + 0.12));
+              }
             }
-            const avg = sum / Math.max(1, Math.min(endBin, freqBins.length) - startBin);
-            const level = Math.min(1, avg / 235);
-            eqPeaks[b] = Math.max(level, eqPeaks[b] - 0.018);
-
+            const filledSegs = Math.max(1, Math.round(level * segsMax));
             const x = gapX + b * (barW + gapX);
-            const filledSegs = Math.round(level * segsMax);
-            ctx.fillStyle = color;
             for (let s = 0; s < filledSegs; s++) {
               const y = h - 10 - (s + 1) * segH + 2;
               ctx.fillRect(x, y, barW, Math.max(3, segH - 3));
-            }
-            if (eqPeaks[b] > 0.03) {
-              const peakSeg = Math.min(segsMax - 1, Math.max(0, Math.round(eqPeaks[b] * segsMax) - 1));
-              const py = h - 10 - (peakSeg + 1) * segH + 2;
-              ctx.fillStyle = brightColor;
-              ctx.fillRect(x, py, barW, 2);
             }
           }
         } else {
@@ -4385,36 +4196,53 @@
           ctx.lineWidth = 2;
           ctx.beginPath();
           const mid = h / 2;
-          const len = timeBins.length;
-          for (let i = 0; i < len; i++) {
-            const x = (i / (len - 1)) * w;
-            const norm = (timeBins[i] - 128) / 128;
-            const scaled = Math.max(-1, Math.min(1, norm * 1.45));
-            const y = mid + scaled * (h * 0.44);
-            if (i === 0) ctx.moveTo(x, y);
+          const amp = state.radioPlaying ? station.waveAmp * (h * 0.34) : 0;
+
+          for (let x = 0; x <= w; x += 3) {
+            const norm = x / w;
+            const envelope = Math.sin(norm * Math.PI);
+            let y = mid;
+            if (amp > 0) {
+              if (liveBins) {
+                const binIdx = Math.min(liveBins.length - 1, Math.floor(norm * liveBins.length));
+                const mod = 0.4 + (liveBins[binIdx] / 255) * 0.9;
+                y = mid + Math.sin(norm * 16 + oscPhase) * amp * mod * envelope;
+              } else {
+                y =
+                  mid +
+                  Math.sin(norm * 14 + oscPhase) * amp * envelope +
+                  Math.sin(norm * 29 - oscPhase * 1.6) * (amp * 0.28) * envelope;
+              }
+            }
+            if (x === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
           ctx.stroke();
         }
         ctx.shadowBlur = 0;
 
-        if (activeMode === 'mp3' && hasMp3Duration) {
+        // Update progress bar & time label
+        const progFill = document.getElementById('radio-progress-fill');
+        const timeLabel = document.getElementById('radio-time-label');
+        const hasRealDuration = Boolean(state.localAudioUrl && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0);
+        if (hasRealDuration) {
           const pct = Math.min(100, (audioEl.currentTime / audioEl.duration) * 100);
           if (progFill) progFill.style.width = `${pct}%`;
           if (timeLabel) timeLabel.textContent = `${formatDuration(audioEl.currentTime)} / ${formatDuration(audioEl.duration)}`;
         } else {
-          let sumSq = 0;
-          for (let i = 0; i < timeBins.length; i++) {
-            const v = (timeBins[i] - 128) / 128;
-            sumSq += v * v;
+          if (state.radioPlaying) {
+            simProgress = (simProgress + 0.16) % 100;
           }
-          const rms = Math.sqrt(sumSq / timeBins.length);
-          const vuPct = Math.min(100, Math.round(rms * 260));
-          if (progFill) progFill.style.width = `${vuPct}%`;
-          if (timeLabel) timeLabel.textContent = `УРОВЕНЬ: ${vuPct}%`;
+          if (progFill) progFill.style.width = `${simProgress}%`;
+          if (timeLabel) {
+            const simTotal = 210;
+            const simCur = Math.round((simProgress / 100) * simTotal);
+            timeLabel.textContent = `${formatDuration(simCur)} / ${formatDuration(simTotal)}`;
+          }
         }
 
-        if (!reducedMotion) {
+        if (!reducedMotion && state.radioPlaying) {
+          oscPhase += station.waveSpeed || 0.05;
           oscFrameId = requestAnimationFrame(drawFrame);
         }
       }
@@ -5245,14 +5073,11 @@
         const list = PROFILE.radio;
         const idx = Math.min(state.selected.air, list.length - 1);
         const cur = list[idx];
-        const audioEl = document.getElementById('local-audio');
-        const mp3Playing = Boolean(state.localAudioUrl && audioEl && !audioEl.paused);
-        const hasSignal = state.audioInputMode !== 'none' || mp3Playing;
         const rowsHtml = list
           .map((item, i) => {
             const num = String(i + 1).padStart(2, '0');
             const isSel = i === idx;
-            const prefix = isSel && hasSignal ? '▶ ' : `${num}. `;
+            const prefix = isSel && state.radioPlaying ? '▶ ' : `${num}. `;
             return `
             <button class="term-item ${isSel ? 'is-selected' : ''}" type="button" data-select-index="${i}">
               <span class="term-item-title">${prefix}${escapeHtml(item.title)}</span>
@@ -5275,14 +5100,7 @@
         const trackNum = String(idx + 1).padStart(2, '0');
         const totalTracks = String(list.length).padStart(2, '0');
         const vizLabel = state.radioVizMode === 'eq' ? 'ЭКВАЛАЙЗЕР' : 'ОСЦИЛЛОГРАФ';
-        const sourceLabel =
-          state.audioInputMode === 'tab'
-            ? 'СИГНАЛ: ЗВУК ВКЛАДКИ [LIVE]'
-            : state.audioInputMode === 'mic'
-              ? 'СИГНАЛ: МИКРОФОН [LIVE]'
-              : state.localAudioName
-                ? `MP3: ${state.localAudioName}`
-                : 'СИГНАЛ: НЕТ (ОЖИДАНИЕ)';
+        const sourceLabel = state.localAudioName ? `MP3: ${state.localAudioName}` : `ЭФИР: ${cur.freq}`;
 
         body.innerHTML = `
           <div class="split-grid">
@@ -5292,10 +5110,10 @@
                 <canvas id="radio-osc" width="640" height="130"></canvas>
                 <div class="radio-meta-bar">
                   <span>ВИЗУАЛ: ${vizLabel}</span>
-                  <span id="radio-time-label">ТИШИНА</span>
+                  <span id="radio-time-label">00:00 / 03:30</span>
                   <span>${escapeHtml(sourceLabel)}</span>
                 </div>
-                <div class="radio-progress-track" id="radio-progress-track" title="${state.localAudioUrl ? 'Кликни для перемотки MP3' : 'Уровень входного сигнала'}">
+                <div class="radio-progress-track" id="radio-progress-track" title="Кликни для перемотки">
                   <div class="radio-progress-fill" id="radio-progress-fill"></div>
                 </div>
               </div>
@@ -5322,26 +5140,22 @@
                 ></iframe>
               </div>
               <p class="detail-text">${
-                hasSignal
-                  ? 'Анализатор реагирует на реальный звук в реальном времени.'
-                  : 'Визуализатор ждёт реальный звук: нажми [ЗАХВАТ ЗВУКА] (и выбери эту вкладку с галочкой «Звук вкладки»), [МИКРОФОН] или загрузи свой MP3.'
+                state.radioPlaying
+                  ? 'Статус сигнала: В ЭФИРЕ // Нажми Play в виджете Яндекс Музыки или загрузи свой MP3.'
+                  : 'Статус сигнала: ПАУЗА // Визуализатор в режиме ожидания.'
               }</p>
               <div class="crt-actions">
-                <button class="crt-btn ${state.audioInputMode === 'tab' ? 'is-armed' : ''}" type="button" data-radio-action="${
-                  state.audioInputMode === 'tab' ? 'stop-capture' : 'capture-tab'
-                }">${state.audioInputMode === 'tab' ? '[■ СТОП ЗАХВАТ]' : '[ЗАХВАТ ЗВУКА]'}</button>
-                <button class="crt-btn ${state.audioInputMode === 'mic' ? 'is-armed' : ''}" type="button" data-radio-action="${
-                  state.audioInputMode === 'mic' ? 'stop-capture' : 'capture-mic'
-                }">${state.audioInputMode === 'mic' ? '[■ СТОП МИКРОФОН]' : '[МИКРОФОН]'}</button>
-                <button class="crt-btn" type="button" data-radio-action="viz">[ВИЗУАЛ: ${vizLabel}]</button>
+                <button class="crt-btn" type="button" data-radio-action="toggle">${
+                  state.radioPlaying ? '[■ ПАУЗА]' : '[► В ЭФИР]'
+                }</button>
                 <button class="crt-btn" type="button" data-radio-action="prev">[◄ ПРЕД]</button>
                 <button class="crt-btn" type="button" data-radio-action="next">[СЛЕД ►]</button>
                 <button class="crt-btn" type="button" data-radio-action="shuffle">[~ SHUFFLE]</button>
+                <button class="crt-btn" type="button" data-radio-action="viz">[ВИЗУАЛ: ${vizLabel}]</button>
                 <button class="crt-btn" type="button" data-radio-action="upload">[+ СВОЙ MP3]</button>
                 ${
                   state.localAudioUrl
-                    ? `<button class="crt-btn" type="button" data-radio-action="toggle">${mp3Playing ? '[■ ПАУЗА MP3]' : '[► ИГРАТЬ MP3]'}</button>
-                       <button class="crt-btn" type="button" data-radio-action="clear-audio">[× УБРАТЬ MP3]</button>`
+                    ? `<button class="crt-btn" type="button" data-radio-action="clear-audio">[× УБРАТЬ MP3]</button>`
                     : ''
                 }
                 <a class="crt-btn" href="${ytUrl}" target="_blank" rel="noopener noreferrer">[YOUTUBE]</a>
@@ -5807,9 +5621,8 @@
         state.editingGame = false;
         state.editingGallery = false;
         if (selKey === 'air') {
-          playSfx('select');
-          renderScreen();
-          return;
+          state.radioPlaying = true;
+          simProgress = 0;
         }
         playSfx('select');
         renderScreen();
@@ -6290,14 +6103,16 @@
 
       const progTrack = e.target.closest('#radio-progress-track');
       if (progTrack) {
+        const rect = progTrack.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
         const audioEl = document.getElementById('local-audio');
         if (state.localAudioUrl && audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-          const rect = progTrack.getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
           audioEl.currentTime = ratio * audioEl.duration;
-          playSfx('select');
-          startOscilloscope();
+        } else {
+          simProgress = ratio * 100;
         }
+        playSfx('select');
+        startOscilloscope();
         return;
       }
 
@@ -6306,31 +6121,22 @@
         const action = radioBtn.dataset.radioAction;
         const total = PROFILE.radio.length;
         const audioEl = document.getElementById('local-audio');
-        if (action === 'capture-tab') {
-          startTabAudioCapture();
-          return;
-        } else if (action === 'capture-mic') {
-          startMicAudioCapture();
-          return;
-        } else if (action === 'stop-capture') {
-          stopLiveAudioCapture(false);
-          return;
-        } else if (action === 'toggle') {
+        if (action === 'toggle') {
+          state.radioPlaying = !state.radioPlaying;
           if (state.localAudioUrl && audioEl) {
-            if (audioEl.paused) {
-              ensureAudioAnalyser();
-              audioEl.play().catch(() => {});
-              playSfx('confirm');
-            } else {
-              audioEl.pause();
-              playSfx('select');
-            }
+            if (state.radioPlaying) audioEl.play().catch(() => {});
+            else audioEl.pause();
           }
+          playSfx(state.radioPlaying ? 'confirm' : 'select');
         } else if (action === 'prev') {
           state.selected.air = (state.selected.air - 1 + total) % total;
+          state.radioPlaying = true;
+          simProgress = 0;
           playSfx('select');
         } else if (action === 'next') {
           state.selected.air = (state.selected.air + 1) % total;
+          state.radioPlaying = true;
+          simProgress = 0;
           playSfx('select');
         } else if (action === 'shuffle') {
           let nextIdx = Math.floor(Math.random() * total);
@@ -6338,6 +6144,8 @@
             nextIdx = (nextIdx + 1) % total;
           }
           state.selected.air = nextIdx;
+          state.radioPlaying = true;
+          simProgress = 0;
           playSfx('confirm');
           showToast(`СЛУЧАЙНЫЙ ТРЕК: ${PROFILE.radio[nextIdx].title}`);
         } else if (action === 'viz') {
@@ -6527,17 +6335,17 @@
       }
       state.localAudioUrl = URL.createObjectURL(file);
       state.localAudioName = file.name;
+      state.radioPlaying = true;
       audioEl.src = state.localAudioUrl;
       ensureAudioAnalyser();
-      audioEl.play().then(() => {
-        if (state.tab === 'radio' && state.sub === 'air') startOscilloscope();
-      }).catch(() => {});
+      audioEl.play().catch(() => {});
       showToast(`ЗАГРУЖЕНО: ${file.name}`);
       renderScreen();
       e.target.value = '';
     });
 
     document.getElementById('local-audio').addEventListener('ended', () => {
+      state.radioPlaying = false;
       if (state.tab === 'radio' && state.sub === 'air') {
         renderScreen();
       }
@@ -6977,7 +6785,7 @@
         }
       }
 
-      if (e.key === ' ' && state.tab === 'radio' && state.sub === 'air' && state.localAudioUrl && tag !== 'BUTTON' && tag !== 'A') {
+      if (e.key === ' ' && state.tab === 'radio' && state.sub === 'air' && tag !== 'BUTTON' && tag !== 'A') {
         e.preventDefault();
         const toggleBtn = document.querySelector('[data-radio-action="toggle"]');
         if (toggleBtn) toggleBtn.click();
